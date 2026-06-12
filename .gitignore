@@ -1,0 +1,17 @@
+# Pastas pesadas do Node
+node_modules/
+
+# Chaves de API (NUNCA VAZAR)
+.env
+
+# Credenciais do Google Drive
+credentials.json
+token.json
+
+# Seu Banco de Dados Local (Memória/Perfis)
+banco.sqlite
+banco.sqlite-journal
+
+# Arquivos de log e sistema operacional
+npm-debug.log*
+.DS_Store

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assistente Becky 🤖</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primaria: #1e40af; --primaria-hover: #1e3a8a; --fundo: #f8fafc;
+            --superficie: #ffffff; --texto-escuro: #0f172a; --texto-claro: #f8fafc;
+            --balao-becky: #f1f5f9; --borda: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--fundo); display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .chat-container { width: 100%; max-width: 850px; height: 92vh; background-color: var(--superficie); border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.05); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--borda); }
+        .chat-header { background-color: var(--superficie); color: var(--texto-escuro); padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--borda); }
+        .header-title { display: flex; align-items: center; gap: 12px; }
+        .chat-header h1 { font-size: 1.1rem; font-weight: 600; }
+        .status-bolinha { width: 12px; height: 12px; background-color: #10b981; border-radius: 50%; box-shadow: 0 0 10px #10b981; transition: all 0.3s; }
+        .ouvindo { background-color: #ef4444 !important; box-shadow: 0 0 15px #ef4444 !important; transform: scale(1.3); }
+        .controles-topo { display: flex; gap: 15px; }
+        .btn-topo { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #64748b; }
+        .mic-ativo { color: #ef4444 !important; animation: pulso 2s infinite; }
+        @keyframes pulso { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        #debug-mic { background-color: #1e293b; color: #38bdf8; font-size: 0.85rem; padding: 8px; text-align: center; font-family: monospace; }
+        .interrompido { background-color: #b91c1c !important; color: white !important; }
+        .chat-messages { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; background-color: #fcfcfd; }
+        .mensagem { max-width: 80%; padding: 14px 18px; border-radius: 16px; line-height: 1.6; font-size: 0.95rem; word-wrap: break-word; color: var(--texto-escuro); }
+        .mensagem strong { font-weight: 700; color: #1e293b; }
+        .msg-usuario { align-self: flex-end; background-color: var(--primaria); color: var(--texto-claro); border-bottom-right-radius: 4px; }
+        .msg-becky { align-self: flex-start; background-color: var(--balao-becky); border-bottom-left-radius: 4px; border: 1px solid var(--borda); }
+        .chat-input-container { padding: 20px; background-color: var(--superficie); border-top: 1px solid var(--borda); display: flex; gap: 12px; }
+        .chat-input-container input { flex: 1; padding: 16px; border: 1px solid var(--borda); border-radius: 12px; outline: none; background-color: #f8fafc; }
+        .chat-input-container button { background-color: var(--primaria); color: var(--texto-claro); border: none; padding: 0 28px; border-radius: 12px; font-weight: 500; cursor: pointer; }
+        .digitando { display: none; align-self: flex-start; background-color: var(--balao-becky); padding: 14px 18px; border-radius: 16px; border-bottom-left-radius: 4px; border: 1px solid var(--borda); }
+        .dot { display: inline-block; width: 6px; height: 6px; background-color: #94a3b8; border-radius: 50%; margin: 0 2px; animation: bounce 1.4s infinite ease-in-out both; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="header-title">
+                <span class="status-bolinha" id="bolinha"></span>
+                <h1>Becky — Inteligência Autônoma</h1>
+            </div>
+            <div class="controles-topo">
+                <button id="btn-mic" class="btn-topo" onclick="toggleMic()">🎙️</button>
+                <button id="btn-voz" class="btn-topo" onclick="toggleVoz()">🔊</button>
+            </div>
+        </div>
+        
+        <div id="debug-mic">Microfone inativo. Ative o ícone 🎙️ no topo.</div>
+
+        <div class="chat-messages" id="chat-messages">
+            <div class="mensagem msg-becky">
+                Perfil de áudio e dinamismo atualizados. Estou muito mais ágil, direta e te dou o tempo que precisar para falar!
+            </div>
+            <div class="digitando" id="indicador-digitando"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        </div>
+
+        <div class="chat-input-container">
+            <input type="text" id="input-mensagem" placeholder="Aguardando comando..." autocomplete="off">
+            <button id="btn-enviar" onclick="enviarMensagem()">Enviar</button>
+        </div>
+    </div>
+
+    <script>
+        const inputMensagem = document.getElementById('input-mensagem');
+        const chatMessages = document.getElementById('chat-messages');
+        const indicadorDigitando = document.getElementById('indicador-digitando');
+        const bolinha = document.getElementById('bolinha');
+        const btnMic = document.getElementById('btn-mic');
+        const debugMic = document.getElementById('debug-mic');
+        
+        let vozAtivada = true;
+        let micLiberado = false;
+        let beckyAcordada = false;
+        let aguardandoRespostaDireta = false; 
+        
+        let processandoFrase = false; 
+        let timeoutFala = null; 
+
+        function toggleVoz() {
+            vozAtivada = !vozAtivada;
+            document.getElementById('btn-voz').innerText = vozAtivada ? '🔊' : '🔇';
+            if (!vozAtivada) window.speechSynthesis.cancel();
+        }
+
+        function processarEDispararVoz(dados) {
+            aguardandoRespostaDireta = dados.aguardandoEscolha || false;
+            if (!vozAtivada) { ligarOuvidoDeNovo(); return; }
+            falarTextoNativo(dados.resposta);
+        }
+
+        function falarTextoNativo(texto) {
+            console.log("🔊 Acionando voz feminina nativa...");
+            window.speechSynthesis.cancel();
+            
+            let txtLimpo = texto.replace(/[*_#`~]/g, '').replace(/[-•]\s+/g, '... ');
+            const fala = new SpeechSynthesisUtterance(txtLimpo);
+            fala.lang = 'pt-BR'; 
+            fala.rate = 1.15; 
+            fala.pitch = 1.3; 
+
+            const vozes = window.speechSynthesis.getVoices();
+            const vozFeminina = vozes.find(v => 
+                v.lang.includes('pt-BR') && 
+                (v.name.toLowerCase().includes('maria') || 
+                 v.name.toLowerCase().includes('francisca') || 
+                 v.name.toLowerCase().includes('google') || 
+                 v.name.toLowerCase().includes('zira'))
+            );
+            
+            if (vozFeminina) fala.voice = vozFeminina;
+            
+            fala.onend = () => { ligarOuvidoDeNovo(); };
+            fala.onerror = () => { ligarOuvidoDeNovo(); };
+            window.speechSynthesis.speak(fala);
+        }
+
+        window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+
+        function ligarOuvidoDeNovo() {
+            processandoFrase = false; 
+            
+            if (aguardandoRespostaDireta) {
+                acordarBecky();
+                inputMensagem.placeholder = "🔴 Escuta direta ativa... Pode falar!";
+            } else {
+                dormirBecky();
+                inputMensagem.placeholder = "Aguardando áudio...";
+            }
+            if (micLiberado && reconhecimento) { try { reconhecimento.start(); } catch(e){} }
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let reconhecimento = null;
+
+        if (SpeechRecognition) {
+            reconhecimento = new SpeechRecognition();
+            reconhecimento.continuous = true;
+            reconhecimento.interimResults = true;
+            reconhecimento.lang = 'pt-BR';
+
+            reconhecimento.onstart = () => {
+                debugMic.classList.remove('interrompido');
+                if (beckyAcordada) { debugMic.innerText = "🔴 FLUXO ATIVO: Escutando..."; } 
+                else { debugMic.innerText = "SISTEMA ATIVO: Escutando o ambiente..."; }
+            };
+
+            reconhecimento.onresult = (event) => {
+                if (processandoFrase) return; 
+
+                let transcricao = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) { transcricao += event.results[i][0].transcript; }
+                transcricao = transcricao.trim().toLowerCase();
+                
+                debugMic.innerText = `🗣️ Capturado: "${transcricao}"`;
+
+                const regexAtivacao = /(becky|bequi|beque|beck|backy|báqui|beak|beti|pequi|mec|mac|beki|pecky)/i;
+                const regexInterrupcao = /(parar|cancelar|desligar|chega|sil[êe]ncio|pare|stop)/i;
+
+                if (window.speechSynthesis.speaking) {
+                    if (transcricao.match(regexAtivacao) && transcricao.match(regexInterrupcao)) {
+                        window.speechSynthesis.cancel();
+                        debugMic.classList.add('interrompido');
+                        debugMic.innerText = "🛑 FALA INTERROMPIDA PELO USUÁRIO!";
+                        aguardandoRespostaDireta = false;
+                        ligarOuvidoDeNovo();
+                        reconhecimento.abort();
+                    }
+                    return;
+                }
+
+                if (!beckyAcordada && !aguardandoRespostaDireta && transcricao.match(regexAtivacao)) {
+                    acordarBecky();
+                }
+
+                clearTimeout(timeoutFala);
+
+                // TIMER DE RESPIRAÇÃO EXPANDIDO PARA 3 SEGUNDOS DE SILÊNCIO ABSOLUTO
+                timeoutFala = setTimeout(() => {
+                    if (transcricao.length > 0) avaliarEnvioDeComando(transcricao);
+                }, 3000);
+
+                if (event.results[event.results.length - 1].isFinal) {
+                    clearTimeout(timeoutFala);
+                    avaliarEnvioDeComando(transcricao);
+                }
+            };
+            
+            reconhecimento.onend = () => {
+                if (micLiberado && !window.speechSynthesis.speaking && !processandoFrase) { 
+                    try { reconhecimento.start(); } catch(e) {} 
+                }
+            };
+        }
+
+        function avaliarEnvioDeComando(fraseCapturada) {
+            if (processandoFrase) return; 
+
+            if (beckyAcordada || aguardandoRespostaDireta) {
+                let comando = fraseCapturada;
+                
+                if (comando.match(/(becky|bequi|beque|beck|backy|báqui|beak|beti|pequi|mec|mac|beki|pecky)/i)) {
+                    comando = comando.replace(/.*?(becky|bequi|beque|beck|backy|báqui|beak|beti|pequi|mec|mac|beki|pecky)/i, '').trim();
+                }
+
+                // REGRA DA LUZ ACESA: Se o usuário falou só "Becky" e parou, ela não corta. Fica ouvindo!
+                if (comando.length > 2) {
+                    aguardandoRespostaDireta = false; 
+                    processandoFrase = true; 
+                    try { reconhecimento.abort(); } catch(e){} 
+                    executarComandoDeVoz(comando);
+                } else {
+                    inputMensagem.placeholder = "🔴 Estou te escutando, pode continuar...";
+                }
+            }
+        }
+
+        function toggleMic() {
+            if (!reconhecimento) return;
+            micLiberado = !micLiberado;
+            if (micLiberado) {
+                btnMic.innerText = '🔴'; btnMic.classList.add('mic-ativo');
+                try { reconhecimento.start(); } catch(e){}
+            } else {
+                btnMic.innerText = '🎙️'; btnMic.classList.remove('mic-ativo');
+                debugMic.innerText = "Microfone desligado.";
+                reconhecimento.abort(); dormirBecky();
+            }
+        }
+
+        function acordarBecky() { beckyAcordada = true; bolinha.classList.add('ouvindo'); }
+        function dormirBecky() { beckyAcordada = false; bolinha.classList.remove('ouvindo'); }
+        function executarComandoDeVoz(comando) { inputMensagem.value = comando; enviarMensagem(); dormirBecky(); }
+
+        inputMensagem.addEventListener('keypress', function (e) { if (e.key === 'Enter') enviarMensagem(); });
+        function scrollParaBaixo() { chatMessages.scrollTop = chatMessages.scrollHeight; }
+
+        function adicionarMensagemNaTela(texto, remetente) {
+            const div = document.createElement('div');
+            div.classList.add('mensagem', remetente === 'user' ? 'msg-usuario' : 'msg-becky');
+            let txtFmt = texto.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*/g, ''); 
+            div.innerHTML = txtFmt.replace(/\n/g, '<br>');
+            chatMessages.insertBefore(div, indicadorDigitando);
+            scrollParaBaixo();
+        }
+
+        async function enviarMensagem() {
+            const textoUsuario = inputMensagem.value.trim();
+            if (textoUsuario === '') return;
+
+            processandoFrase = true; 
+            inputMensagem.value = ''; inputMensagem.disabled = true;
+            adicionarMensagemNaTela(textoUsuario, 'user');
+            indicadorDigitando.style.display = 'block'; scrollParaBaixo();
+
+            try {
+                const resposta = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mensagem: textoUsuario })
+                });
+
+                const dados = await resposta.json();
+                indicadorDigitando.style.display = 'none';
+
+                adicionarMensagemNaTela(dados.resposta, 'becky');
+                processarEDispararVoz(dados); 
+
+            } catch (erro) {
+                indicadorDigitando.style.display = 'none';
+                adicionarMensagemNaTela("❌ Erro de conexão com o servidor local.", 'becky');
+                aguardandoRespostaDireta = false;
+                ligarOuvidoDeNovo();
+            }
+            inputMensagem.disabled = false; inputMensagem.focus();
+        }
+    </script>
+</body>
+</html>
