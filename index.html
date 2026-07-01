@@ -31,9 +31,9 @@
         .mensagem strong { font-weight: 700; color: #1e293b; }
         .msg-usuario { align-self: flex-end; background-color: var(--primaria); color: var(--texto-claro); border-bottom-right-radius: 4px; }
         .msg-becky { align-self: flex-start; background-color: var(--balao-becky); border-bottom-left-radius: 4px; border: 1px solid var(--borda); }
-        .chat-input-container { padding: 20px; background-color: var(--superficie); border-top: 1px solid var(--borda); display: flex; gap: 12px; }
-        .chat-input-container input { flex: 1; padding: 16px; border: 1px solid var(--borda); border-radius: 12px; outline: none; background-color: #f8fafc; }
-        .chat-input-container button { background-color: var(--primaria); color: var(--texto-claro); border: none; padding: 0 28px; border-radius: 12px; font-weight: 500; cursor: pointer; }
+        .chat-input-container { padding: 20px; background-color: var(--superficie); border-top: 1px solid var(--borda); display: flex; gap: 12px; align-items: flex-end; }
+        .chat-input-container textarea { flex: 1; padding: 16px; border: 1px solid var(--borda); border-radius: 12px; outline: none; background-color: #f8fafc; resize: none; min-height: 52px; max-height: 150px; font-family: 'Inter', sans-serif; font-size: 0.95rem; line-height: 1.4; }
+        .chat-input-container button { height: 52px; background-color: var(--primaria); color: var(--texto-claro); border: none; padding: 0 28px; border-radius: 12px; font-weight: 500; cursor: pointer; }
         .digitando { display: none; align-self: flex-start; background-color: var(--balao-becky); padding: 14px 18px; border-radius: 16px; border-bottom-left-radius: 4px; border: 1px solid var(--borda); }
         .dot { display: inline-block; width: 6px; height: 6px; background-color: #94a3b8; border-radius: 50%; margin: 0 2px; animation: bounce 1.4s infinite ease-in-out both; }
         @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
@@ -48,22 +48,22 @@
                 <h1>Becky — Inteligência Autônoma</h1>
             </div>
             <div class="controles-topo">
-                <button id="btn-mic" class="btn-topo" onclick="toggleMic()">🎙️</button>
+                <button id="btn-mic" class="btn-topo" onclick="toggleMic()" title="Ativar Escuta Contínua">🎙️</button>
                 <button id="btn-voz" class="btn-topo" onclick="toggleVoz()">🔊</button>
             </div>
         </div>
         
-        <div id="debug-mic">Microfone inativo. Ative o ícone 🎙️ no topo.</div>
+        <div id="debug-mic">Microfone inativo. Clique no 🎙️ para ligar a escuta contínua.</div>
 
         <div class="chat-messages" id="chat-messages">
             <div class="mensagem msg-becky">
-                Perfil de áudio e dinamismo atualizados. Estou muito mais ágil, direta e te dou o tempo que precisar para falar!
+                Sistemas conectados e prontos para operar, Bruno.
             </div>
             <div class="digitando" id="indicador-digitando"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
         </div>
 
         <div class="chat-input-container">
-            <input type="text" id="input-mensagem" placeholder="Aguardando comando..." autocomplete="off">
+            <textarea id="input-mensagem" placeholder="Aguardando comando ou link..." autocomplete="off" rows="1"></textarea>
             <button id="btn-enviar" onclick="enviarMensagem()">Enviar</button>
         </div>
     </div>
@@ -80,9 +80,20 @@
         let micLiberado = false;
         let beckyAcordada = false;
         let aguardandoRespostaDireta = false; 
-        
         let processandoFrase = false; 
         let timeoutFala = null; 
+
+        inputMensagem.addEventListener('input', function() {
+            this.style.height = '52px';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        inputMensagem.addEventListener('keydown', function (e) { 
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                enviarMensagem(); 
+            }
+        });
 
         function toggleVoz() {
             vozAtivada = !vozAtivada;
@@ -97,24 +108,14 @@
         }
 
         function falarTextoNativo(texto) {
-            console.log("🔊 Acionando voz feminina nativa...");
             window.speechSynthesis.cancel();
             
             let txtLimpo = texto.replace(/[*_#`~]/g, '').replace(/[-•]\s+/g, '... ');
             const fala = new SpeechSynthesisUtterance(txtLimpo);
-            fala.lang = 'pt-BR'; 
-            fala.rate = 1.15; 
-            fala.pitch = 1.3; 
+            fala.lang = 'pt-BR'; fala.rate = 1.15; fala.pitch = 1.3; 
 
             const vozes = window.speechSynthesis.getVoices();
-            const vozFeminina = vozes.find(v => 
-                v.lang.includes('pt-BR') && 
-                (v.name.toLowerCase().includes('maria') || 
-                 v.name.toLowerCase().includes('francisca') || 
-                 v.name.toLowerCase().includes('google') || 
-                 v.name.toLowerCase().includes('zira'))
-            );
-            
+            const vozFeminina = vozes.find(v => v.lang.includes('pt-BR') && (v.name.toLowerCase().includes('maria') || v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('zira')));
             if (vozFeminina) fala.voice = vozFeminina;
             
             fala.onend = () => { ligarOuvidoDeNovo(); };
@@ -126,13 +127,12 @@
 
         function ligarOuvidoDeNovo() {
             processandoFrase = false; 
-            
             if (aguardandoRespostaDireta) {
                 acordarBecky();
                 inputMensagem.placeholder = "🔴 Escuta direta ativa... Pode falar!";
             } else {
                 dormirBecky();
-                inputMensagem.placeholder = "Aguardando áudio...";
+                inputMensagem.placeholder = "Aguardando áudio ou comando...";
             }
             if (micLiberado && reconhecimento) { try { reconhecimento.start(); } catch(e){} }
         }
@@ -148,8 +148,20 @@
 
             reconhecimento.onstart = () => {
                 debugMic.classList.remove('interrompido');
-                if (beckyAcordada) { debugMic.innerText = "🔴 FLUXO ATIVO: Escutando..."; } 
-                else { debugMic.innerText = "SISTEMA ATIVO: Escutando o ambiente..."; }
+                if (beckyAcordada) { debugMic.innerText = "🔴 FLUXO ATIVO: Escutando você..."; } 
+                else { debugMic.innerText = "SISTEMA ATIVO: Aguardando palavra de despertar (Becky)..."; }
+            };
+
+            // Loop Agressivo: Se o navegador tentar derrubar, a gente levanta de novo.
+            reconhecimento.onerror = (event) => {
+                if (event.error === 'not-allowed') {
+                    micLiberado = false;
+                    debugMic.innerText = "Permissão de microfone negada pelo navegador!";
+                    btnMic.innerText = '🎙️'; btnMic.classList.remove('mic-ativo');
+                }
+                if (micLiberado && event.error !== 'aborted') {
+                    setTimeout(() => { try { reconhecimento.start(); } catch(e){} }, 1000);
+                }
             };
 
             reconhecimento.onresult = (event) => {
@@ -171,7 +183,7 @@
                         debugMic.innerText = "🛑 FALA INTERROMPIDA PELO USUÁRIO!";
                         aguardandoRespostaDireta = false;
                         ligarOuvidoDeNovo();
-                        reconhecimento.abort();
+                        try { reconhecimento.abort(); } catch(e){}
                     }
                     return;
                 }
@@ -182,10 +194,9 @@
 
                 clearTimeout(timeoutFala);
 
-                // TIMER DE RESPIRAÇÃO EXPANDIDO PARA 3 SEGUNDOS DE SILÊNCIO ABSOLUTO
                 timeoutFala = setTimeout(() => {
                     if (transcricao.length > 0) avaliarEnvioDeComando(transcricao);
-                }, 3000);
+                }, 2500);
 
                 if (event.results[event.results.length - 1].isFinal) {
                     clearTimeout(timeoutFala);
@@ -193,9 +204,10 @@
                 }
             };
             
+            // Re-ativação infinita se o microfone estiver liberado
             reconhecimento.onend = () => {
                 if (micLiberado && !window.speechSynthesis.speaking && !processandoFrase) { 
-                    try { reconhecimento.start(); } catch(e) {} 
+                    setTimeout(() => { try { reconhecimento.start(); } catch(e) {} }, 500);
                 }
             };
         }
@@ -210,7 +222,6 @@
                     comando = comando.replace(/.*?(becky|bequi|beque|beck|backy|báqui|beak|beti|pequi|mec|mac|beki|pecky)/i, '').trim();
                 }
 
-                // REGRA DA LUZ ACESA: Se o usuário falou só "Becky" e parou, ela não corta. Fica ouvindo!
                 if (comando.length > 2) {
                     aguardandoRespostaDireta = false; 
                     processandoFrase = true; 
@@ -223,7 +234,7 @@
         }
 
         function toggleMic() {
-            if (!reconhecimento) return;
+            if (!reconhecimento) return alert("Seu navegador não suporta reconhecimento de voz.");
             micLiberado = !micLiberado;
             if (micLiberado) {
                 btnMic.innerText = '🔴'; btnMic.classList.add('mic-ativo');
@@ -231,15 +242,14 @@
             } else {
                 btnMic.innerText = '🎙️'; btnMic.classList.remove('mic-ativo');
                 debugMic.innerText = "Microfone desligado.";
-                reconhecimento.abort(); dormirBecky();
+                try { reconhecimento.abort(); } catch(e){}
+                dormirBecky();
             }
         }
 
         function acordarBecky() { beckyAcordada = true; bolinha.classList.add('ouvindo'); }
         function dormirBecky() { beckyAcordada = false; bolinha.classList.remove('ouvindo'); }
         function executarComandoDeVoz(comando) { inputMensagem.value = comando; enviarMensagem(); dormirBecky(); }
-
-        inputMensagem.addEventListener('keypress', function (e) { if (e.key === 'Enter') enviarMensagem(); });
         function scrollParaBaixo() { chatMessages.scrollTop = chatMessages.scrollHeight; }
 
         function adicionarMensagemNaTela(texto, remetente) {
@@ -256,7 +266,10 @@
             if (textoUsuario === '') return;
 
             processandoFrase = true; 
-            inputMensagem.value = ''; inputMensagem.disabled = true;
+            inputMensagem.value = ''; 
+            inputMensagem.style.height = '52px'; 
+            inputMensagem.disabled = true;
+            
             adicionarMensagemNaTela(textoUsuario, 'user');
             indicadorDigitando.style.display = 'block'; scrollParaBaixo();
 
@@ -275,7 +288,7 @@
 
             } catch (erro) {
                 indicadorDigitando.style.display = 'none';
-                adicionarMensagemNaTela("❌ Erro de conexão com o servidor local.", 'becky');
+                adicionarMensagemNaTela("❌ Erro de conexão com o servidor. A API da Groq pode estar fora do ar.", 'becky');
                 aguardandoRespostaDireta = false;
                 ligarOuvidoDeNovo();
             }

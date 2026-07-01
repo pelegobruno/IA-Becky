@@ -1,7 +1,6 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
-const sqlite3 = require('sqlite3').verbose(); 
 const { pensarEResponder } = require('./src/janeiro'); 
 
 const app = express();
@@ -9,18 +8,13 @@ const PORT = 3000;
 
 app.use(express.json()); 
 app.use(express.urlencoded({ extended: true }));
+app.use(express.static(__dirname)); // Permite carregar recursos extras da pasta
 
-// BANCO DE DADOS
-const db = new sqlite3.Database('./banco.sqlite', (err) => {
-    if (!err) {
-        console.log('\n=========================================');
-        console.log(`🚀 Sistema Online na porta ${PORT}`);
-        console.log('=========================================');
-        console.log('📦 Banco de dados SQLite conectado e pronto!\n');
-    }
-});
+console.log('\n=========================================');
+console.log(`🚀 Servidor e Cérebro da Becky Online na porta ${PORT}`);
+console.log('=========================================');
 
-// A Memória guarda o "Perfil Ativo" na conversa atual
+// Memória viva de curto prazo da conversa
 let memoriaConversa = [];
 
 app.get('/', (req, res) => {
@@ -32,12 +26,12 @@ app.post('/chat', async (req, res) => {
         const { mensagem } = req.body;
         console.log(`\n🗣️ Usuário: "${mensagem}"`);
         
+        // Chama o cérebro principal (Supabase + Groq)
         const respostaDaBecky = await pensarEResponder(mensagem, memoriaConversa);
         
         memoriaConversa.push({ remetente: 'user', mensagem: mensagem });
         memoriaConversa.push({ remetente: 'assistant', mensagem: respostaDaBecky });
         
-        // Memória alongada para lembrar o perfil durante o uso
         if (memoriaConversa.length > 30) {
             memoriaConversa.shift();
             memoriaConversa.shift();
@@ -54,7 +48,7 @@ app.post('/chat', async (req, res) => {
         
     } catch (erro) {
         console.error("❌ Erro fatal na rota /chat:", erro);
-        res.status(500).json({ resposta: "Deu um erro crítico no meu servidor local." });
+        res.status(500).json({ resposta: "Tive um problema na rede, Bruno. Pode repetir?" });
     }
 });
 
